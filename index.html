@@ -246,9 +246,27 @@
       .foot-in { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; color: var(--ink-faint); font-size: 14.5px; }
       .foot-in b { font-family: "Cinzel", serif; letter-spacing: 0.12em; color: var(--ink-soft); }
 
+      /* ---------- Copy protection ---------- */
+      html { -webkit-touch-callout: none; }
+      body, body * { -webkit-user-select: none !important; user-select: none !important; }
+      img { -webkit-user-drag: none; }
+      .protect-toast {
+        position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 16px);
+        z-index: 999; display: inline-flex; align-items: center; gap: 9px;
+        background: #171204; color: #f7efdb; border: 1px solid var(--gold);
+        padding: 11px 20px; border-radius: 999px; font-size: 14.5px; font-weight: 700;
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+        opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+        max-width: calc(100vw - 32px); text-align: center;
+      }
+      .protect-toast svg { width: 16px; height: 16px; color: var(--gold-bright); flex: 0 0 auto; }
+      .protect-toast.show { opacity: 1; transform: translate(-50%, 0); }
+      @media print { body { display: none !important; } }
+
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
         .svc { transition: none; }
+        .protect-toast { transition: none; }
       }
     </style>
   </head>
@@ -534,6 +552,7 @@
         }
         btn.addEventListener('click', function () {
           function fallback() {
+            window.__ikAllowCopy = true;
             var ta = document.createElement('textarea');
             ta.value = email;
             ta.style.position = 'fixed';
@@ -542,6 +561,7 @@
             ta.select();
             try { document.execCommand('copy'); done(); } catch (e) { label.textContent = email; }
             document.body.removeChild(ta);
+            window.__ikAllowCopy = false;
           }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(email).then(done, fallback);
@@ -565,6 +585,7 @@
         }
         btn.addEventListener('click', function () {
           function fallback() {
+            window.__ikAllowCopy = true;
             var ta = document.createElement('textarea');
             ta.value = phone;
             ta.style.position = 'fixed';
@@ -573,11 +594,54 @@
             ta.select();
             try { document.execCommand('copy'); done(); } catch (e) { label.textContent = phone; }
             document.body.removeChild(ta);
+            window.__ikAllowCopy = false;
           }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(phone).then(done, fallback);
           } else { fallback(); }
         });
+      })();
+    </script>
+
+    <div class="protect-toast" id="protectToast" role="status" aria-live="polite"><i data-lucide="lock"></i><span>Content is protected — copying is disabled</span></div>
+    <script>
+      // Copy protection: blocks right-click, text selection, copy/cut,
+      // image dragging and view-source / devtools shortcuts for casual copying.
+      // The site's own Copy Email / Copy Number buttons set
+      // window.__ikAllowCopy briefly, so they keep working.
+      (function () {
+        var toast = document.getElementById('protectToast');
+        var lastShown = 0;
+        var hideTimer = null;
+        function showToast() {
+          var now = Date.now();
+          if (now - lastShown < 1200) return;
+          lastShown = now;
+          toast.classList.add('show');
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
+        }
+        function block(e) {
+          if (window.__ikAllowCopy) return;
+          e.preventDefault();
+          showToast();
+        }
+        document.addEventListener('contextmenu', block);
+        document.addEventListener('copy', block);
+        document.addEventListener('cut', block);
+        document.addEventListener('selectstart', block);
+        document.addEventListener('dragstart', block);
+        document.addEventListener('keydown', function (e) {
+          if (window.__ikAllowCopy) return;
+          var key = (e.key || '').toLowerCase();
+          var mod = e.ctrlKey || e.metaKey;
+          var blocked =
+            e.key === 'F12' ||
+            (mod && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+            (mod && (key === 'u' || key === 's' || key === 'p' || key === 'c' || key === 'x'));
+          if (blocked) { e.preventDefault(); showToast(); }
+        });
+        if (window.lucide) { lucide.createIcons(); }
       })();
     </script>
   </body>
